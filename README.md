@@ -56,3 +56,7 @@ API токені 60 минут жарамды. Әдепкі кілт проце�
 Тексеру: `.venv/Scripts/python.exe qa_check.py`.
 
 Мұқаба — кіріктірілген ImageGen арқылы жасалған иллюстрациялық кескін. Тауар деректері курстық жұмыс үшін құрастырылған. Тапсырыс дүкеннің дерекқорында тіркеледі, тауар қоры мен сатып алу тарихы жаңартылады.
+
+Мұқаба файлы — `app/static/hero.png`. ImageGen тапсырмасы:
+
+> One wide 3:2 photographic hero image for a Kazakh pet supplies web shop. Real editorial studio photography, happy small golden retriever with teal collar sitting beside a gray tabby cat on a seamless pale aqua background (#b5ded8), both looking at camera. Include a tennis ball and one deep teal pet bowl on the floor, soft natural shadows, daylight, sophisticated minimal e-commerce campaign. Centered cohesive composition, animals fully visible, no text, no watermarks, no letters, no UI.
