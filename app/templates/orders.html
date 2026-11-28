@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+  <h1>Тапсырыстар тарихы</h1>
+  {% if placed %}<p class="success" role="status">Тапсырыс №{{ placed }} қабылданды.</p>{% endif %}
+  <div class="stack">
+    {% for order in orders %}
+      <article class="panel order">
+        <div class="section-heading"><h2>Тапсырыс №{{ order.id }}</h2><time datetime="{{ order.created_at.isoformat() }}Z">{{ order.created_at.strftime('%d.%m.%Y') }}</time></div>
+        <ul>{% for row in order.items %}<li>{{ row.product_name }} · {{ row.quantity }} дана · {{ row.unit_price|money }} / дана</li>{% endfor %}</ul>
+        <p>Мекенжай — {{ order.address }}</p><p><strong>Жалпы сома — {{ order.total|money }}</strong></p>
+      </article>
+    {% else %}<div class="panel"><p>Әзірге тапсырыс жоқ.</p><a href="/#catalog">Каталогты қарау</a></div>{% endfor %}
+  </div>
+</section>
+{% endblock %}

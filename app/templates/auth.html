@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+{% set register = mode == 'register' %}
+<section class="section narrow">
+  <form class="panel form" method="post" action="/account/{{ mode }}">
+    <h1>{{ 'Тіркелу' if register else 'Жүйеге кіру' }}</h1>
+    {% if message %}<p class="alert" role="alert">{{ message }}</p>{% endif %}
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Логин<input name="username" value="{{ username or '' }}" required minlength="3" maxlength="30" autocomplete="username"></label>
+    <label>Құпиясөз<input type="password" name="password" required minlength="8" maxlength="72" autocomplete="{{ 'new-password' if register else 'current-password' }}"></label>
+    <button class="button">{{ 'Тіркелу' if register else 'Кіру' }}</button>
+    {% if register %}<p>Аккаунтыңыз бар ма? <a href="/account/login">Кіру</a></p>
+    {% else %}<p>Жаңа пайдаланушысыз ба? <a href="/account/register">Тіркелу</a></p>{% endif %}
+  </form>
+</section>
+{% endblock %}

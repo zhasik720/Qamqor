@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+  <h1>Себет</h1>
+  {% if cart['items'] %}
+  <div class="cart-layout">
+    <div class="stack">
+      {% for row in cart['items'] %}
+      <article class="panel cart-line">
+        <div><h2><a href="/products/{{ row.product.id }}">{{ row.product.name }}</a></h2><p>{{ row.product.price|money }} / дана</p>
+          {% if not row.product.active or row.quantity > row.product.stock %}<p class="alert">Саны немесе қолжетімділігі өзгерген.</p>{% endif %}
+        </div>
+        {% if row.product.active and row.product.stock %}
+        <form class="inline" action="/cart/{{ row.product.id }}/edit" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>Саны<input name="quantity" type="number" min="1" max="{{ [row.product.stock,99]|min }}" value="{{ row.quantity }}" required></label>
+          <button class="button secondary">Жаңарту</button>
+        </form>
+        {% endif %}
+        <form action="/cart/{{ row.product.id }}/remove" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="plain danger">Алып тастау</button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    <form class="panel form" action="/orders" method="post">
+      <h2>Тапсырысты рәсімдеу</h2>
+      <p class="detail-price">{{ cart.total|money }}</p>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Жеткізу мекенжайы<textarea name="address" required minlength="8" maxlength="250" rows="3" autocomplete="street-address"></textarea></label>
+      <button class="button">Тапсырыс беру</button>
+    </form>
+  </div>
+  {% else %}<div class="panel"><p>Себетіңіз бос.</p><a class="button" href="/#catalog">Каталогты қарау</a></div>{% endif %}
+</section>
+{% endblock %}

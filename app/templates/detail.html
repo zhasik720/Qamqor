@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} · Qamqor{% endblock %}
+{% block content %}
+<section class="section">
+  <p><a href="/#catalog">Каталогқа қайту</a></p>
+  <div class="detail">
+    <div class="art tone-{{ product.category_id % 4 }}">
+      <span aria-hidden="true">{{ {'Жем':'🥣','Ойыншықтар':'🎾','Күтім құралдары':'🫧','Аксессуарлар':'🐾'}.get(product.category.name,'🐾') }}</span>
+    </div>
+    <div class="panel detail-copy">
+      <p class="eyebrow">{{ product.category.name }}</p>
+      <h1>{{ product.name }}</h1>
+      <p>{{ product.description }}</p>
+      <p class="detail-price">{{ product.price|money }}</p>
+      <p>{{ 'Қоймада ' ~ product.stock ~ ' дана' if product.stock else 'Тауар таусылды' }}</p>
+      {% if product.stock and user %}
+        <form method="post" action="/cart/{{ product.id }}/add" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>Саны<input type="number" name="quantity" value="1" min="1" max="{{ [product.stock,99]|min }}" required></label>
+          <button class="button">Себетке қосу</button>
+        </form>
+      {% elif product.stock %}
+        <a class="button" href="/account/login">Себетке қосу үшін кіру</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

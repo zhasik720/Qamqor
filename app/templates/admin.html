@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+  <h1>Каталогты басқару</h1>
+  <div class="admin-layout">
+    <div class="stack">
+      <form class="panel form" action="/admin/products/{{ edit_product.id if edit_product else 0 }}/save" method="post">
+        <h2>{{ 'Тауарды өңдеу' if edit_product else 'Тауар қосу' }}</h2>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Атауы<input name="name" required minlength="2" maxlength="100" value="{{ edit_product.name if edit_product else '' }}"></label>
+        <label>Сипаттамасы<textarea name="description" required minlength="8" maxlength="1000" rows="3">{{ edit_product.description if edit_product else '' }}</textarea></label>
+        <label>Санат<select name="category_id" required>{% for c in categories %}<option value="{{ c.id }}" {% if edit_product and edit_product.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label>Бағасы, ₸<input name="price" type="number" min="1" max="10000000" required value="{{ edit_product.price if edit_product else '' }}"></label>
+        <label>Қойма қоры<input name="stock" type="number" min="0" max="100000" required value="{{ edit_product.stock if edit_product else 0 }}"></label>
+        <button class="button">Сақтау</button>
+      </form>
+      <form class="panel form" action="/admin/categories/{{ edit_category.id if edit_category else 0 }}/save" method="post">
+        <h2>{{ 'Санатты өңдеу' if edit_category else 'Санат қосу' }}</h2>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Атауы<input name="name" required minlength="2" maxlength="60" value="{{ edit_category.name if edit_category else '' }}"></label>
+        <button class="button">Сақтау</button>
+      </form>
+    </div>
+    <div class="stack">
+      <section class="panel"><h2>Тауарлар</h2>
+        <ul class="admin-list">
+        {% for p in results['items'] %}
+          <li><span>{{ p.name }}<small>{{ p.price|money }} · {{ p.stock }} дана</small></span>
+            <a href="/admin?edit_product={{ p.id }}&amp;page_number={{ results.page }}">Өңдеу</a>
+            <form action="/admin/products/{{ p.id }}/remove" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="plain danger">Жою</button></form>
+          </li>
+        {% else %}<li>Тауар жоқ.</li>{% endfor %}
+        </ul>
+        <nav class="pagination" aria-label="Тауарлар беттері">
+          {% if results.page > 1 %}<a href="/admin?page_number={{ results.page - 1 }}">Алдыңғы</a>{% endif %}
+          {% if results.total > results.page * results.size %}<a href="/admin?page_number={{ results.page + 1 }}">Келесі</a>{% endif %}
+        </nav>
+      </section>
+      <section class="panel"><h2>Санаттар</h2>
+        <ul class="admin-list">
+        {% for c in categories %}
+          <li><span>{{ c.name }}</span><a href="/admin?edit_category={{ c.id }}">Өңдеу</a>
+            <form action="/admin/categories/{{ c.id }}/remove" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="plain danger">Жою</button></form>
+          </li>
+        {% else %}<li>Санат жоқ.</li>{% endfor %}
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+{% endblock %}

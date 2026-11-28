@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+{% if not filters.q and not filters.category_id and filters.min_price is none and filters.max_price is none and filters.page == 1 %}
+<section class="hero">
+  <div class="hero-copy">
+    <h1>Үй жануарларына арналған тауарлар</h1>
+    <p>Мысық пен итке арналған жем, ойыншықтар, күтім құралдары мен аксессуарлар.</p>
+    <a class="button" href="#catalog">Каталогты қарау</a>
+  </div>
+  <img src="/static/hero.png" alt="Көгілдір фонда отырған күшік пен мысық">
+</section>
+{% endif %}
+<section id="catalog" class="section">
+  <div class="section-heading"><h2>Тауарлар каталогы</h2><span>{{ result.total }} тауар</span></div>
+  <form class="filters panel" action="/" method="get">
+    <label>Іздеу<input name="q" value="{{ filters.q }}" placeholder="Тауар атауы" maxlength="100"></label>
+    <label>Санат
+      <select name="category_id">
+        <option value="">Барлық санат</option>
+        {% for c in categories %}<option value="{{ c.id }}" {% if c.id == filters.category_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Ең төмен баға<input type="number" name="min_price" min="0" max="10000000" value="{{ filters.min_price if filters.min_price is not none else '' }}" placeholder="0 ₸"></label>
+    <label>Ең жоғары баға<input type="number" name="max_price" min="0" max="10000000" value="{{ filters.max_price if filters.max_price is not none else '' }}" placeholder="Кез келген"></label>
+    <button class="button">Сүзу</button>
+    {% if filters.q or filters.category_id or filters.min_price is not none or filters.max_price is not none %}
+      <a class="button secondary" href="/#catalog">Тазарту</a>
+    {% endif %}
+  </form>
+  <div class="grid">
+    {% for p in result['items'] %}
+      <article class="card">
+        <a href="/products/{{ p.id }}" class="art tone-{{ p.category_id % 4 }}" aria-label="{{ p.name }}">
+          <span aria-hidden="true">{{ {'Жем':'🥣','Ойыншықтар':'🎾','Күтім құралдары':'🫧','Аксессуарлар':'🐾'}.get(p.category.name, '🐾') }}</span>
+        </a>
+        <div class="card-body">
+          <p class="eyebrow">{{ p.category.name }}</p>
+          <h3><a href="/products/{{ p.id }}">{{ p.name }}</a></h3>
+          <div class="price-row"><strong>{{ p.price|money }}</strong>
+          <small>{{ 'Қоймада бар' if p.stock else 'Таусылды' }}</small></div>
+        </div>
+      </article>
+    {% else %}
+      <p class="panel empty">Тауар табылмады. Іздеу шарттарын өзгертіп көріңіз.</p>
+    {% endfor %}
+  </div>
+  {% if previous or following %}
+    <nav class="pagination" aria-label="Каталог беттері">
+      {% if previous %}<a class="button secondary" href="{{ previous }}">Алдыңғы</a>{% endif %}
+      <span>{{ filters.page }} / {{ pages or 1 }}</span>
+      {% if following %}<a class="button secondary" href="{{ following }}">Келесі</a>{% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

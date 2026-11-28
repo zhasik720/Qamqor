@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section narrow">
+  <div class="panel">
+    <h1>Сұраныс орындалмады</h1>
+    <p>Қате коды {{ status }}</p>
+    <ul>{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+    <a class="button" href="/">Каталогқа қайту</a>
+  </div>
+</section>
+{% endblock %}
