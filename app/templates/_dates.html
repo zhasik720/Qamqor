@@ -1,0 +1,3 @@
+{% macro calendar_date(value) -%}
+<time datetime="{{ value.isoformat() }}">{{ value.strftime('%d.%m.%Y') }}</time>
+{%- endmacro %}

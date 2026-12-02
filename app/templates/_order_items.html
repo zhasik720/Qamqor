@@ -1,0 +1,5 @@
+<ul class="order-items">
+  {% for row in order.items %}
+    <li>{{ row.product_name }} · {{ row.quantity }} дана · {{ row.unit_price|money }} / дана</li>
+  {% endfor %}
+</ul>

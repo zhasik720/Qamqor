@@ -1,6 +1,9 @@
-from sqlalchemy import func, select
-from fastapi import HTTPException
+from datetime import datetime, timezone
 
+from fastapi import HTTPException
+from sqlalchemy import func, select
+
+from .delivery import estimate_delivery_date
 from .models import CartItem, Category, Order, OrderItem, Product, User
 from .security import hash_password
 
@@ -137,7 +140,11 @@ def checkout(db, user_id, data):
         raise HTTPException(409, "Себет бос")
     if any(not line.product.active or line.quantity > line.product.stock for line in lines):
         raise HTTPException(409, "Себетте қолжетімсіз тауар бар немесе қойма қоры жеткіліксіз")
-    order = Order(user_id=user_id, address=data.address, total=0)
+    placed_at = datetime.now(timezone.utc)
+    order = Order(
+        user_id=user_id, created_at=placed_at, delivery_date=estimate_delivery_date(placed_at),
+        address=data.address, total=0,
+    )
     for line in lines:
         goods = line.product
         order.items.append(OrderItem(
@@ -154,3 +161,16 @@ def checkout(db, user_id, data):
 def orders(db, user_id):
     stmt = select(Order).where(Order.user_id == user_id).order_by(Order.id.desc())
     return list(db.scalars(stmt))
+
+
+def admin_orders(db, page_number):
+    page_size = 20
+    stmt = (
+        select(Order, User.username)
+        .join(User, Order.user_id == User.id)
+        .order_by(Order.id.desc())
+        .offset((page_number - 1) * page_size)
+        .limit(page_size + 1)
+    )
+    rows = db.execute(stmt).all()
+    return rows[:page_size], len(rows) > page_size

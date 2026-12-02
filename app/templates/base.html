@@ -15,8 +15,12 @@
       <a href="/#catalog">Каталог</a>
       <a href="/cart">Себет</a>
       {% if user %}
-        <a href="/orders">Тапсырыстар</a>
-        {% if user.role == 'admin' %}<a href="/admin">Әкімші</a>{% endif %}
+        {% if user.role == 'admin' %}
+          <a href="/orders">Менің тапсырыстарым</a>
+          <a href="/admin/orders">Әкімші</a>
+        {% else %}
+          <a href="/orders">Тапсырыстар</a>
+        {% endif %}
         <form action="/account/logout" method="post">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button class="plain">Шығу</button>
@@ -28,6 +32,15 @@
   </div>
 </header>
 <main id="main" class="wrap">{% block content %}{% endblock %}</main>
-<footer><div class="wrap bar"><a class="brand" href="/">Qamqor</a><span>Үй жануарларына арналған тауарлар</span><a href="/docs">API құжаттамасы</a></div></footer>
+<footer>
+  <div class="wrap bar">
+    <a class="brand" href="/">Qamqor</a>
+    <span>Үй жануарларына арналған тауарлар</span>
+    <nav aria-label="Қосымша сілтемелер">
+      <a href="/docs">API құжаттамасы</a>
+      {% if not user or user.role != 'admin' %}<a href="/account/admin">Әкімші ретінде кіру</a>{% endif %}
+    </nav>
+  </div>
+</footer>
 </body>
 </html>

@@ -81,6 +81,18 @@ input,select,textarea { width: 100%; min-height: 2.65rem; padding: .56rem .65rem
 .cart-line { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; justify-content: space-between; }
 .cart-line h2 { font-size: 1.15rem; margin-bottom: .28rem; }
 .cart-line p { margin: 0; }
+.delivery-date { color: var(--deep); font-weight: 650; }
+.delivery-date time { color: inherit; white-space: nowrap; }
+.card .delivery-date { margin: .5rem 0 0; font-size: .9rem; }
+.admin-nav { display: flex; gap: .6rem; flex-wrap: wrap; margin-bottom: 1.15rem; }
+.admin-nav a { padding: .55rem .85rem; border: 1px solid var(--line); border-radius: .6rem; text-decoration: none; }
+.admin-nav a[aria-current="page"] { background: #e3f4ee; border-color: #abd0c4; font-weight: 650; }
+.order h2 { margin-bottom: .5rem; }
+.order-details { display: flex; gap: .7rem 2rem; flex-wrap: wrap; margin: .6rem 0; }
+.order-details div { min-width: 7.5rem; max-width: 100%; }
+.order-details dt { font-size: .9rem; color: var(--muted); }
+.order-details dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+.order-items { padding-inline-start: 1.4rem; }
 .order p:last-child { margin-bottom: 0; }
 .admin-list { list-style: none; margin: 0; padding: 0; }
 .admin-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .45rem 0; border-top: 1px solid var(--line); }

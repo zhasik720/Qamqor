@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -59,6 +59,7 @@ class Order(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
+    delivery_date: Mapped[date]
     address: Mapped[str] = mapped_column(String(250))
     total: Mapped[int]
     items: Mapped[list["OrderItem"]] = relationship(lazy="selectin", order_by="OrderItem.id")

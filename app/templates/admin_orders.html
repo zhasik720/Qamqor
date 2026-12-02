@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_dates.html" import calendar_date %}
+{% block title %}Сатып алушылардың тапсырыстары · Qamqor{% endblock %}
+{% block content %}
+<section class="section">
+  {% include "_admin_nav.html" %}
+  <h1>Сатып алушылардың тапсырыстары</h1>
+  <div class="stack">
+    {% for order, username in orders %}
+      <article class="panel order">
+        <div class="section-heading">
+          <h2>Тапсырыс №{{ order.id }}</h2>
+          {{ calendar_date(order.created_at|shop_date) }}
+        </div>
+        <dl class="order-details">
+          <div><dt>Сатып алушы</dt><dd>{{ username }}</dd></div>
+          <div><dt>Жеткізу күні</dt><dd class="delivery-date">{{ calendar_date(order.delivery_date) }}</dd></div>
+          <div><dt>Мекенжай</dt><dd>{{ order.address }}</dd></div>
+        </dl>
+        {% include "_order_items.html" %}
+        <p><strong>Жалпы сома — {{ order.total|money }}</strong></p>
+      </article>
+    {% else %}
+      <p class="panel">Бұл бетте тапсырыс жоқ.</p>
+    {% endfor %}
+  </div>
+  {% if page_number > 1 or has_more %}
+    <nav class="pagination" aria-label="Тапсырыс беттері">
+      {% if page_number > 1 %}<a class="button secondary" href="/admin/orders?page_number={{ page_number - 1 }}">Алдыңғы</a>{% endif %}
+      <span>{{ page_number }}-бет</span>
+      {% if has_more %}<a class="button secondary" href="/admin/orders?page_number={{ page_number + 1 }}">Келесі</a>{% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

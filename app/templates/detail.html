@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_dates.html" import calendar_date %}
 {% block title %}{{ product.name }} · Qamqor{% endblock %}
 {% block content %}
 <section class="section">
@@ -13,6 +14,7 @@
       <p>{{ product.description }}</p>
       <p class="detail-price">{{ product.price|money }}</p>
       <p>{{ 'Қоймада ' ~ product.stock ~ ' дана' if product.stock else 'Тауар таусылды' }}</p>
+      {% if product.stock %}<p class="delivery-date">Жеткізу күні · {{ calendar_date(delivery_date) }}</p>{% endif %}
       {% if product.stock and user %}
         <form method="post" action="/cart/{{ product.id }}/add" class="inline">
           <input type="hidden" name="csrf" value="{{ csrf }}">

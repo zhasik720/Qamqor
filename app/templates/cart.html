@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_dates.html" import calendar_date %}
 {% block content %}
 <section class="section">
   <h1>Себет</h1>
@@ -27,6 +28,7 @@
     <form class="panel form" action="/orders" method="post">
       <h2>Тапсырысты рәсімдеу</h2>
       <p class="detail-price">{{ cart.total|money }}</p>
+      <p class="delivery-date">Жеткізу күні · {{ calendar_date(delivery_date) }}</p>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>Жеткізу мекенжайы<textarea name="address" required minlength="8" maxlength="250" rows="3" autocomplete="street-address"></textarea></label>
       <button class="button">Тапсырыс беру</button>

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_dates.html" import calendar_date %}
 {% block content %}
 {% if not filters.q and not filters.category_id and filters.min_price is none and filters.max_price is none and filters.page == 1 %}
 <section class="hero">
@@ -38,6 +39,7 @@
           <h3><a href="/products/{{ p.id }}">{{ p.name }}</a></h3>
           <div class="price-row"><strong>{{ p.price|money }}</strong>
           <small>{{ 'Қоймада бар' if p.stock else 'Таусылды' }}</small></div>
+          {% if p.stock %}<p class="delivery-date">Жеткізу күні · {{ calendar_date(delivery_date) }}</p>{% endif %}
         </div>
       </article>
     {% else %}

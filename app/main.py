@@ -8,14 +8,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
-from .database import Base, ROOT, engine
+from .database import ROOT, initialize_database
 from .routers import api, web
 from .seed import seed_catalog
 
 
 @asynccontextmanager
 async def lifespan(_app):
-    Base.metadata.create_all(engine)
+    initialize_database()
     seed_catalog()
     yield
 

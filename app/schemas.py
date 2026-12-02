@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -117,6 +117,7 @@ class OrderRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     created_at: datetime
+    delivery_date: date
     address: str
     total: int
     items: list[OrderLine]

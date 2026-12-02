@@ -1,6 +1,7 @@
 import os
 import sys
 import tempfile
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -10,10 +11,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 def verify(database):
     os.environ["SHOP_DATABASE_URL"] = f"sqlite:///{database.as_posix()}"
-    from app.database import SessionLocal, engine
-    from app.models import User
+    from app.database import engine
+    from app.delivery import estimate_delivery_date
     from app.main import app
-    from app.security import hash_password
+    from app.schemas import Register
+    from app.seed import add_admin
+
+    assert estimate_delivery_date(datetime(2026, 12, 2, 18, 59, tzinfo=timezone.utc)) == date(2026, 12, 5)
+    assert estimate_delivery_date(datetime(2026, 12, 2, 19, 0)) == date(2026, 12, 6)
 
     checks = []
 
@@ -23,9 +28,7 @@ def verify(database):
         return response
 
     with TestClient(app) as api:
-        with SessionLocal() as db:
-            db.add(User(username="verifyadmin", password_hash=hash_password("Local-Verify-1"), role="admin"))
-            db.commit()
+        add_admin(Register(username="verifyadmin", password="Local-Verify-1"))
 
         def register(name):
             creds = {"username": name, "password": "Local-Verify-1"}
@@ -69,6 +72,7 @@ def verify(database):
         assert expect(api.get("/api/cart", headers=other), 200, "Басқа пайдаланушының бөлек себеті").json()["items"] == []
         order = expect(api.post("/api/orders", headers=buyer, json={"address":"Көкшетау, Абай көшесі 10"}), 201, "Тапсырыс рәсімделді").json()
         assert order["total"] == 10980 and order["items"][0]["quantity"] == 2
+        assert order["delivery_date"] == estimate_delivery_date(datetime.fromisoformat(order["created_at"])).isoformat()
         assert expect(api.get("/api/products/1"), 200, "Қор екі данаға азайды").json()["stock"] == 22
         assert expect(api.get("/api/cart", headers=buyer), 200, "Рәсімдеуден соң себет бос").json()["items"] == []
         assert expect(api.get("/api/orders", headers=other), 200, "Басқа пайдаланушының бөлек тарихы").json() == []
@@ -89,6 +93,8 @@ def verify(database):
         assert result[0]["items"][0]["unit_price"] == 5490
         assert result[0]["items"][0]["product_name"] == order["items"][0]["product_name"]
 
+        guest_admin = expect(api.get("/admin/orders", follow_redirects=False), 303, "Әкімшіге кіру қажет")
+        assert guest_admin.headers["location"] == "/account/admin"
         expect(api.get("/account/register"), 200, "Тіркелу беті")
         csrf = api.cookies["qamqor_form"]
         expect(api.post("/account/register", data={"username":"webuser","password":"Local-Verify-1"}, follow_redirects=False), 403, "CSRF қорғанысы")
@@ -96,14 +102,32 @@ def verify(database):
             "csrf":csrf,"username":"webuser","password":"Local-Verify-1",
         }, follow_redirects=False), 303, "Веб тіркелу")
         expect(api.get("/admin"), 403, "Сатып алушыға әкімші беті жабық")
+        expect(api.get("/admin/orders"), 403, "Сатып алушыға жалпы тапсырыс тізімі жабық")
+        expect(api.post("/account/admin", data={
+            "csrf":csrf, "username":"webuser", "password":"Local-Verify-1",
+        }), 403, "Сатып алушы әкімші болып кіре алмайды")
         expect(api.get("/cart"), 200, "Себет беті")
         expect(api.post("/cart/2/add", data={"csrf":csrf,"quantity":"1"}, follow_redirects=False), 303, "Себетке веб-беттен қосу")
-        assert "7 490" in expect(api.get("/cart"), 200, "Себеттегі тауардың бетте көрінуі").text
+        cart_page = expect(api.get("/cart"), 200, "Себеттегі тауар және жеткізу күні").text
+        assert "7 490" in cart_page and estimate_delivery_date().strftime("%d.%m.%Y") in cart_page
         expect(api.post("/orders", data={"csrf":csrf,"address":"Көкшетау, Абай көшесі 11"}, follow_redirects=False), 303, "Веб тапсырыс")
-        assert "Тапсырыс №" in expect(api.get("/orders"), 200, "Веб тарих").text
+        history = expect(api.get("/orders"), 200, "Веб тарих").text
+        assert "Тапсырыс №" in history and estimate_delivery_date().strftime("%d.%m.%Y") in history
+        assert "Көкшетау, Абай көшесі 10" not in history
         expect(api.post("/account/logout", data={"csrf":csrf}, follow_redirects=False), 303, "Жүйеден шығу")
-        expect(api.post("/account/login", data={"csrf":csrf,"username":"verifyadmin","password":"Local-Verify-1"}, follow_redirects=False), 303, "Әкімші веб жүйеге кірді")
-        expect(api.get("/admin"), 200, "Әкімші панелі")
+        expect(api.get("/account/admin"), 200, "Әкімшіге арналған кіру беті")
+        admin_login = expect(api.post("/account/admin", data={
+            "csrf":csrf, "username":"verifyadmin", "password":"Local-Verify-1",
+        }, follow_redirects=False), 303, "Әкімші веб жүйеге кірді")
+        assert admin_login.headers["location"] == "/admin/orders"
+        overview = expect(api.get("/admin/orders"), 200, "Әкімшіге сатып алушылардың тапсырыстары көрінеді")
+        assert overview.headers["Cache-Control"] == "no-store"
+        admin_orders = overview.text
+        assert "buyer_a" in admin_orders and "Көкшетау, Абай көшесі 10" in admin_orders
+        assert "webuser" in admin_orders and "Көкшетау, Абай көшесі 11" in admin_orders
+        assert date.fromisoformat(order["delivery_date"]).strftime("%d.%m.%Y") in admin_orders
+        assert admin_orders.index("Тапсырыс №2") < admin_orders.index("Тапсырыс №1")
+        expect(api.get("/admin"), 200, "Әкімші каталогы")
         expect(api.get("/?page=2"), 200, "Каталогтың веб беті")
         print(f"{len(checks)} passed")
     engine.dispose()

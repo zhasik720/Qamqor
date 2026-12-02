@@ -3,19 +3,22 @@ from secrets import compare_digest, token_urlsafe
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 
 from .. import schemas as s, services as shop
 from ..database import ROOT
+from ..delivery import estimate_delivery_date, shop_date
 from ..dependencies import DB, require_admin
 from ..security import TOKEN_MINUTES, issue_token, login, resolve_user
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=str(ROOT / "app" / "templates"))
 templates.env.filters["money"] = lambda value: f"{value:,}".replace(",", " ") + " ₸"
+templates.env.filters["shop_date"] = shop_date
+AUTH_MODES = {"login", "register", "admin"}
 SESSION = "qamqor_session"
 CSRF = "qamqor_form"
 SECURE = os.getenv("SHOP_SECURE_COOKIE") == "1"
@@ -97,21 +100,28 @@ def index(request: Request, db: DB):
     pages = (result["total"] + filters.size - 1) // filters.size
     return page(request, "catalog.html", get_user(request, db), result=result,
                 categories=shop.categories(db), filters=filters, pages=pages,
+                delivery_date=estimate_delivery_date(),
                 previous=link(filters.page - 1) if filters.page > 1 else None,
                 following=link(filters.page + 1) if filters.page < pages else None)
 
 
 @router.get("/products/{product_id}")
 def detail(request: Request, product_id: int, db: DB):
-    return page(request, "detail.html", get_user(request, db), product=shop.product(db, product_id))
+    return page(request, "detail.html", get_user(request, db),
+                product=shop.product(db, product_id), delivery_date=estimate_delivery_date())
 
 
 @router.get("/account/{mode}")
 def auth_page(request: Request, mode: str, db: DB):
-    if mode not in {"login", "register"}:
+    if mode not in AUTH_MODES:
         raise HTTPException(404, "Бет табылмады")
     user = get_user(request, db)
-    return redirect("/") if user else page(request, "auth.html", mode=mode)
+    if mode == "admin":
+        if user and user.role == "admin":
+            return redirect("/admin/orders")
+    elif user:
+        return redirect("/")
+    return page(request, "auth.html", mode=mode)
 
 
 @router.post("/account/{mode}")
@@ -120,18 +130,20 @@ def auth_submit(request: Request, mode: str, data: FormFields, db: DB):
         response = redirect("/")
         response.delete_cookie(SESSION)
         return response
-    if mode not in {"login", "register"}:
+    if mode not in AUTH_MODES:
         raise HTTPException(404, "Бет табылмады")
     try:
         if mode == "register":
             user = shop.register(db, s.Register.model_validate(data))
         else:
             user = login(db, data.get("username", ""), data.get("password", ""))
+            if mode == "admin":
+                require_admin(user)
     except (HTTPException, ValidationError) as exc:
         status = exc.status_code if isinstance(exc, HTTPException) else 422
         message = exc.detail if isinstance(exc, HTTPException) else " · ".join(map(format_validation, exc.errors()))
         return page(request, "auth.html", mode=mode, status_code=status, message=message, username=data.get("username"))
-    response = redirect("/")
+    response = redirect("/admin/orders" if user.role == "admin" else "/")
     response.set_cookie(
         SESSION, issue_token(user), max_age=TOKEN_MINUTES * 60,
         httponly=True, samesite="lax", secure=SECURE,
@@ -144,7 +156,8 @@ def read_cart(request: Request, db: DB):
     user = get_user(request, db)
     if not user:
         return redirect("/account/login")
-    return page(request, "cart.html", user, cart=shop.cart_data(db, user.id))
+    return page(request, "cart.html", user, cart=shop.cart_data(db, user.id),
+                delivery_date=estimate_delivery_date())
 
 
 @router.post("/cart/{product_id}/{action}")
@@ -177,10 +190,26 @@ def order_action(request: Request, data: FormFields, db: DB):
     return redirect(f"/orders?placed={order.id}")
 
 
+@router.get("/admin/orders")
+def admin_orders_page(request: Request, db: DB, page_number: Annotated[int, Query(ge=1, le=100_000)] = 1):
+    user = get_user(request, db)
+    if not user:
+        return redirect("/account/admin")
+    require_admin(user)
+    orders, has_more = shop.admin_orders(db, page_number)
+    response = page(request, "admin_orders.html", user, orders=orders, page_number=page_number,
+                    has_more=has_more)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @router.get("/admin")
 def admin_page(request: Request, db: DB, edit_product: int | None = None, edit_category: int | None = None,
                page_number: int = 1):
-    user = require_admin(authenticated(get_user(request, db)))
+    user = get_user(request, db)
+    if not user:
+        return redirect("/account/admin")
+    require_admin(user)
     filters = s.CatalogQuery(page=page_number, size=20)
     result = shop.catalog(db, filters)
     return page(request, "admin.html", user, results=result, categories=shop.categories(db),

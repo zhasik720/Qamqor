@@ -1,0 +1,4 @@
+<nav class="admin-nav" aria-label="Әкімші бөлімі">
+  <a href="/admin/orders"{% if request.url.path == '/admin/orders' %} aria-current="page"{% endif %}>Тапсырыстар</a>
+  <a href="/admin"{% if request.url.path == '/admin' %} aria-current="page"{% endif %}>Каталогты басқару</a>
+</nav>

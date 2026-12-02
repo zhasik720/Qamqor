@@ -1,10 +1,11 @@
 import argparse
 from getpass import getpass
 
+from pydantic import ValidationError
 from sqlalchemy import select, text
 
 from . import schemas as s
-from .database import Base, SessionLocal, engine
+from .database import SessionLocal, initialize_database
 from .models import Category, Product, User
 from .security import hash_password
 
@@ -45,18 +46,28 @@ def seed_catalog():
         db.commit()
 
 
+def add_admin(data: s.Register):
+    initialize_database()
+    username = data.username.lower()
+    with SessionLocal() as db:
+        db.execute(text("BEGIN IMMEDIATE"))
+        if db.scalar(select(User.id).where(User.username == username)) is not None:
+            raise ValueError("Мұндай логин тіркелген")
+        db.add(User(username=username, password_hash=hash_password(data.password), role="admin"))
+        db.commit()
+
+
 def create_admin():
     parser = argparse.ArgumentParser(description="Qamqor дүкеніне жаңа әкімші қосу")
     parser.add_argument("username")
     args = parser.parse_args()
-    data = s.Register(username=args.username, password=getpass("Құпиясөз: "))
-    Base.metadata.create_all(engine)
-    with SessionLocal() as db:
-        db.execute(text("BEGIN IMMEDIATE"))
-        if db.scalar(select(User).where(User.username == data.username.lower())):
-            parser.error("Мұндай логин тіркелген")
-        db.add(User(username=data.username.lower(), password_hash=hash_password(data.password), role="admin"))
-        db.commit()
+    try:
+        data = s.Register(username=args.username, password=getpass("Құпиясөз: "))
+        add_admin(data)
+    except ValidationError as error:
+        parser.error(error.errors(include_input=False)[0]["msg"])
+    except ValueError as error:
+        parser.error(str(error))
     print("Әкімші тіркелді.")
 
 
