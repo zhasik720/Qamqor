@@ -32,13 +32,17 @@
     {% for p in result['items'] %}
       <article class="card">
         <a href="/products/{{ p.id }}" class="art tone-{{ p.category_id % 4 }}" aria-label="{{ p.name }}">
-          <span aria-hidden="true">{{ {'Жем':'🥣','Ойыншықтар':'🎾','Күтім құралдары':'🫧','Аксессуарлар':'🐾'}.get(p.category.name, '🐾') }}</span>
+          {% if p.photo %}
+            <img class="product-photo" src="/products/{{ p.id }}/photo" alt="" loading="lazy">
+          {% else %}
+            <span aria-hidden="true">{{ {'Жем':'🥣','Ойыншықтар':'🎾','Күтім құралдары':'🫧','Аксессуарлар':'🐾'}.get(p.category.name, '🐾') }}</span>
+          {% endif %}
         </a>
         <div class="card-body">
           <p class="eyebrow">{{ p.category.name }}</p>
           <h3><a href="/products/{{ p.id }}">{{ p.name }}</a></h3>
           <div class="price-row"><strong>{{ p.price|money }}</strong>
-          <small>{{ 'Қоймада бар' if p.stock else 'Таусылды' }}</small></div>
+          <small class="stock-count">Қоймада {{ p.stock }} дана</small></div>
           {% if p.stock %}<p class="delivery-date">Жеткізу күні · {{ calendar_date(delivery_date) }}</p>{% endif %}
         </div>
       </article>

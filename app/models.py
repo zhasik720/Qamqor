@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -26,6 +26,14 @@ class Product(Base):
     stock: Mapped[int]
     active: Mapped[bool] = mapped_column(default=True, index=True)
     category: Mapped[Category] = relationship(lazy="joined")
+    photo: Mapped["ProductPhoto | None"] = relationship(lazy="selectin", cascade="all, delete-orphan")
+
+
+class ProductPhoto(Base):
+    __tablename__ = "product_photos"
+
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
 
 
 class User(Base):

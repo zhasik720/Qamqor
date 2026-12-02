@@ -6,14 +6,18 @@
   <p><a href="/#catalog">Каталогқа қайту</a></p>
   <div class="detail">
     <div class="art tone-{{ product.category_id % 4 }}">
-      <span aria-hidden="true">{{ {'Жем':'🥣','Ойыншықтар':'🎾','Күтім құралдары':'🫧','Аксессуарлар':'🐾'}.get(product.category.name,'🐾') }}</span>
+      {% if product.photo %}
+        <img class="product-photo" src="/products/{{ product.id }}/photo" alt="{{ product.name }}">
+      {% else %}
+        <span aria-hidden="true">{{ {'Жем':'🥣','Ойыншықтар':'🎾','Күтім құралдары':'🫧','Аксессуарлар':'🐾'}.get(product.category.name,'🐾') }}</span>
+      {% endif %}
     </div>
     <div class="panel detail-copy">
       <p class="eyebrow">{{ product.category.name }}</p>
       <h1>{{ product.name }}</h1>
-      <p>{{ product.description }}</p>
+      <p class="product-description">{{ product.description }}</p>
       <p class="detail-price">{{ product.price|money }}</p>
-      <p>{{ 'Қоймада ' ~ product.stock ~ ' дана' if product.stock else 'Тауар таусылды' }}</p>
+      <p class="stock-count">Қоймада {{ product.stock }} дана</p>
       {% if product.stock %}<p class="delivery-date">Жеткізу күні · {{ calendar_date(delivery_date) }}</p>{% endif %}
       {% if product.stock and user %}
         <form method="post" action="/cart/{{ product.id }}/add" class="inline">

@@ -1,19 +1,44 @@
 {% extends "base.html" %}
+{% block title %}Каталогты басқару · Qamqor{% endblock %}
 {% block content %}
 <section class="section">
   {% include "_admin_nav.html" %}
   <h1>Каталогты басқару</h1>
   <div class="admin-layout">
     <div class="stack">
-      <form class="panel form" action="/admin/products/{{ edit_product.id if edit_product else 0 }}/save" method="post">
-        <h2>{{ 'Тауарды өңдеу' if edit_product else 'Тауар қосу' }}</h2>
+      {% set values = product_values|default(edit_product) %}
+      <form id="product-editor" class="panel form" action="/admin/products/{{ edit_product.id if edit_product else 0 }}/save" method="post" enctype="multipart/form-data">
+        <div class="section-heading product-editor-heading">
+          <h2>{{ 'Тауарды өңдеу' if edit_product else 'Тауар қосу' }}</h2>
+          {% if edit_product %}<a href="/admin#product-editor">Жаңа тауар</a>{% endif %}
+        </div>
+        {% if saved %}<p class="success" role="status">Тауар сақталды.</p>{% endif %}
+        {% if product_error %}<p class="alert" role="alert">{{ product_error }}</p>{% endif %}
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label>Атауы<input name="name" required minlength="2" maxlength="100" value="{{ edit_product.name if edit_product else '' }}"></label>
-        <label>Сипаттамасы<textarea name="description" required minlength="8" maxlength="1000" rows="3">{{ edit_product.description if edit_product else '' }}</textarea></label>
-        <label>Санат<select name="category_id" required>{% for c in categories %}<option value="{{ c.id }}" {% if edit_product and edit_product.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
-        <label>Бағасы, ₸<input name="price" type="number" min="1" max="10000000" required value="{{ edit_product.price if edit_product else '' }}"></label>
-        <label>Қойма қоры<input name="stock" type="number" min="0" max="100000" required value="{{ edit_product.stock if edit_product else 0 }}"></label>
-        <button class="button">Сақтау</button>
+        {% if edit_product %}<input type="hidden" name="expected_stock" value="{{ edit_product.stock }}">{% endif %}
+        <label>Атауы<input name="name" required minlength="2" maxlength="100" value="{{ values.name|default('') }}"></label>
+        <label>Сипаттамасы<textarea name="description" required minlength="8" maxlength="1000" rows="3">{{ values.description|default('') }}</textarea></label>
+        <label>Санат
+          <select name="category_id" required>
+            {% for c in categories %}
+              <option value="{{ c.id }}"{% if values.category_id|string == c.id|string %} selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="product-numbers">
+          <label>Бағасы, ₸<input name="price" type="number" min="1" max="10000000" required value="{{ values.price|default('') }}"></label>
+          <label>Қоймадағы саны<input name="stock" type="number" min="0" max="100000" required value="{{ values.stock|default(0) }}"></label>
+        </div>
+        {% if edit_product and edit_product.photo %}
+          <img class="editor-photo" src="/products/{{ edit_product.id }}/photo" alt="{{ edit_product.name }}">
+          <label class="checkbox"><input type="checkbox" name="remove_photo" value="1">Қазіргі фотоны алып тастау</label>
+        {% endif %}
+        <label>
+          {{ 'Жаңа фото жүктеу' if edit_product and edit_product.photo else 'Тауар фотосы' }}
+          <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint">
+          <small id="photo-hint">JPG, PNG немесе WebP, 5 МБ-қа дейін.</small>
+        </label>
+        <button class="button">{{ 'Сақтау' if edit_product else 'Тауар қосу' }}</button>
       </form>
       <form class="panel form" action="/admin/categories/{{ edit_category.id if edit_category else 0 }}/save" method="post">
         <h2>{{ 'Санатты өңдеу' if edit_category else 'Санат қосу' }}</h2>
@@ -26,8 +51,10 @@
       <section class="panel"><h2>Тауарлар</h2>
         <ul class="admin-list">
         {% for p in results['items'] %}
-          <li><span>{{ p.name }}<small>{{ p.price|money }} · {{ p.stock }} дана</small></span>
-            <a href="/admin?edit_product={{ p.id }}&amp;page_number={{ results.page }}">Өңдеу</a>
+          <li>
+            {% if p.photo %}<img class="admin-product-thumb" src="/products/{{ p.id }}/photo" alt="" loading="lazy">{% endif %}
+            <span>{{ p.name }}<small>{{ p.price|money }} · Қоймада {{ p.stock }} дана</small></span>
+            <a href="/admin?edit_product={{ p.id }}&amp;page_number={{ results.page }}#product-editor" aria-label="{{ p.name }} тауарын өңдеу">Өңдеу</a>
             <form action="/admin/products/{{ p.id }}/remove" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="plain danger">Жою</button></form>
           </li>
         {% else %}<li>Тауар жоқ.</li>{% endfor %}

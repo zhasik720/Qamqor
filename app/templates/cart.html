@@ -9,6 +9,7 @@
       {% for row in cart['items'] %}
       <article class="panel cart-line">
         <div><h2><a href="/products/{{ row.product.id }}">{{ row.product.name }}</a></h2><p>{{ row.product.price|money }} / дана</p>
+          {% if row.product.active %}<p class="stock-count">Қоймада {{ row.product.stock }} дана</p>{% endif %}
           {% if not row.product.active or row.quantity > row.product.stock %}<p class="alert">Саны немесе қолжетімділігі өзгерген.</p>{% endif %}
         </div>
         {% if row.product.active and row.product.stock %}

@@ -2,9 +2,12 @@ import os
 import sys
 import tempfile
 from datetime import date, datetime, timezone
+from io import BytesIO
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -103,6 +106,7 @@ def verify(database):
         }, follow_redirects=False), 303, "Веб тіркелу")
         expect(api.get("/admin"), 403, "Сатып алушыға әкімші беті жабық")
         expect(api.get("/admin/orders"), 403, "Сатып алушыға жалпы тапсырыс тізімі жабық")
+        expect(api.post("/admin/products/0/save", data={"csrf": csrf}), 403, "Сатып алушы тауарды өзгерте алмайды")
         expect(api.post("/account/admin", data={
             "csrf":csrf, "username":"webuser", "password":"Local-Verify-1",
         }), 403, "Сатып алушы әкімші болып кіре алмайды")
@@ -128,6 +132,62 @@ def verify(database):
         assert date.fromisoformat(order["delivery_date"]).strftime("%d.%m.%Y") in admin_orders
         assert admin_orders.index("Тапсырыс №2") < admin_orders.index("Тапсырыс №1")
         expect(api.get("/admin"), 200, "Әкімші каталогы")
+
+        with Image.new("RGB", (40, 24), "blue") as sample, BytesIO() as buffer:
+            sample.save(buffer, "PNG")
+            original_photo = ("photo.png", buffer.getvalue(), "image/png")
+        with Image.new("RGB", (24, 40), "green") as sample, BytesIO() as buffer:
+            sample.save(buffer, "JPEG")
+            replacement_photo = ("photo.jpg", buffer.getvalue(), "image/jpeg")
+
+        product_form = {
+            "csrf": csrf, "category_id": "1", "name": "Жаңа сынақ тауары",
+            "description": "Тауардың бастапқы сипаттамасы", "price": "4550", "stock": "7",
+        }
+        created = expect(api.post(
+            "/admin/products/0/save", data=product_form, files={"photo": original_photo}, follow_redirects=False,
+        ), 303, "Әкімші жаңа тауарды фотосымен қосты")
+        product_id = int(parse_qs(urlsplit(created.headers["location"]).query)["edit_product"][0])
+        detail_path = f"/products/{product_id}"
+        photo_path = detail_path + "/photo"
+        admin_path = f"/admin/products/{product_id}"
+
+        with TestClient(app) as customer:
+            card = expect(customer.get("/", params={"q": product_form["name"]}), 200, "Клиенттің каталогы").text
+            assert "Қоймада 7 дана" in card and photo_path in card and "4 550 ₸" in card
+            photo = expect(customer.get(photo_path), 200, "Тауардың фотосы көрсетілді")
+            assert photo.headers["content-type"] == "image/webp"
+            with Image.open(BytesIO(photo.content)) as image:
+                assert image.size == (40, 24)
+
+        edited = dict(product_form, description="Жаңартылған сипаттама", price="4890", stock="0", expected_stock="7")
+        expect(api.post(
+            admin_path + "/save", data=edited, files={"photo": replacement_photo}, follow_redirects=False,
+        ), 303, "Фотосы, бағасы, сипаттамасы және қоймадағы саны өзгерді")
+        photo = expect(api.get(photo_path), 200, "Жаңартылған фото алынды")
+        with Image.open(BytesIO(photo.content)) as image:
+            assert image.size == (24, 40)
+        expect(api.post(
+            admin_path + "/save", data=dict(edited, stock="7"), follow_redirects=False,
+        ), 409, "Ескі пішін қоймадағы жаңа санды өзгертпеді")
+        expect(api.post(
+            admin_path + "/save", data=dict(edited, price="5200", expected_stock="0"),
+            files={"photo": ("corrupt.png", b"invalid image", "image/png")}, follow_redirects=False,
+        ), 422, "Жарамсыз фото тауар деректерін өзгертпеді")
+        product_page = expect(api.get(detail_path), 200, "Тауар бетінде нөл дана көрінеді").text
+        assert "Қоймада 0 дана" in product_page and "Себетке қосу" not in product_page
+        assert "4 890 ₸" in product_page and "Жаңартылған сипаттама" in product_page
+        admin_catalog = expect(api.get("/admin"), 200, "Әкімші қоймадағы нақты санды көреді").text
+        assert product_form["name"] in admin_catalog and "Қоймада 0 дана" in admin_catalog
+
+        expect(api.post(
+            admin_path + "/save", data=dict(edited, expected_stock="0", remove_photo="1"), follow_redirects=False,
+        ), 303, "Әкімші тауар фотосын алып тастады")
+        expect(api.get(photo_path), 404, "Алып тасталған фото жабық")
+        expect(api.post(
+            admin_path + "/remove", data={"csrf": csrf}, follow_redirects=False,
+        ), 303, "Әкімші тауарды каталогтан алды")
+        expect(api.get(detail_path), 404, "Алып тасталған тауар жабық")
         expect(api.get("/?page=2"), 200, "Каталогтың веб беті")
         print(f"{len(checks)} passed")
     engine.dispose()

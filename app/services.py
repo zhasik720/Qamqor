@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 
 from .delivery import estimate_delivery_date
-from .models import CartItem, Category, Order, OrderItem, Product, User
+from .models import CartItem, Category, Order, OrderItem, Product, ProductPhoto, User
 from .security import hash_password
 
 
@@ -80,12 +80,20 @@ def delete_category(db, category_id):
     db.commit()
 
 
-def save_product(db, data, product_id=None):
+def save_product(db, data, product_id=None, *, photo=None, remove_photo=False, expected_stock=None):
     category = get_category(db, data.category_id)
     row = product(db, product_id) if product_id is not None else Product()
+    if product_id is not None and expected_stock is not None and expected_stock != str(row.stock):
+        raise HTTPException(409, "Қоймадағы сан өзгерді. Ағымдағы санды тексеріп, қайта сақтаңыз.")
     for name, value in data.model_dump().items():
         setattr(row, name, value)
     row.category = category
+    if photo is not None:
+        if row.photo is None:
+            row.photo = ProductPhoto()
+        row.photo.data = photo
+    elif remove_photo:
+        row.photo = None
     db.add(row)
     db.commit()
     return row

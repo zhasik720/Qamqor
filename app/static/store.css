@@ -52,7 +52,11 @@ label { display: grid; gap: .35rem; font-weight: 600; }
 input,select,textarea { width: 100%; min-height: 2.65rem; padding: .56rem .65rem; border: 1px solid #9bb6ae; border-radius: .48rem; background: white; color: inherit; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .9rem; }
 .card { overflow: hidden; }
-.art { min-height: 6rem; display: grid; place-items: center; font-size: 3.35rem; text-decoration: none; }
+.art { position: relative; overflow: hidden; min-height: 6rem; display: grid; place-items: center; font-size: 3.35rem; text-decoration: none; }
+.card .art { aspect-ratio: 1.65; }
+.product-photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; padding: .45rem; }
+.product-description { white-space: pre-line; overflow-wrap: anywhere; }
+.stock-count { color: var(--muted); }
 .tone-0 { background: #deebf6; }
 .tone-1 { background: #faeacd; }
 .tone-2 { background: #daf1dd; }
@@ -98,6 +102,12 @@ input,select,textarea { width: 100%; min-height: 2.65rem; padding: .56rem .65rem
 .admin-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .45rem 0; border-top: 1px solid var(--line); }
 .admin-list li span { flex: 1 0 50%; }
 .admin-list small { display: block; }
+.admin-product-thumb { width: 3.25rem; height: 3.25rem; padding: .2rem; object-fit: contain; background: #f0f6f3; border-radius: .4rem; }
+.product-editor-heading { flex-wrap: wrap; }
+.product-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.editor-photo { width: min(100%, 10rem); height: 7rem; object-fit: contain; border: 1px solid var(--line); border-radius: .6rem; }
+.checkbox { display: flex; align-items: center; gap: .5rem; }
+.checkbox input { width: 1.1rem; min-height: 0; height: 1.1rem; }
 .alert { color: #813129; }
 .success { padding: .7rem 1rem; background: #dff3e8; border: 1px solid #a4d2b9; border-radius: .55rem; }
 footer { margin-top: 1rem; border-top: 1px solid var(--line); background: white; }

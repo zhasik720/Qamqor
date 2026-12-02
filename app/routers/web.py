@@ -4,14 +4,16 @@ from typing import Annotated
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
+from starlette.datastructures import UploadFile
 
 from .. import schemas as s, services as shop
 from ..database import ROOT
 from ..delivery import estimate_delivery_date, shop_date
 from ..dependencies import DB, require_admin
+from ..photos import PHOTO_MEDIA_TYPE, normalize_photo
 from ..security import TOKEN_MINUTES, issue_token, login, resolve_user
 
 router = APIRouter(include_in_schema=False)
@@ -59,7 +61,8 @@ def read_form(request, values):
 
 
 async def form_fields(request: Request):
-    return read_form(request, await request.form())
+    async with request.form(max_files=1) as form:
+        yield read_form(request, form)
 
 
 FormFields = Annotated[dict, Depends(form_fields)]
@@ -109,6 +112,17 @@ def index(request: Request, db: DB):
 def detail(request: Request, product_id: int, db: DB):
     return page(request, "detail.html", get_user(request, db),
                 product=shop.product(db, product_id), delivery_date=estimate_delivery_date())
+
+
+@router.get("/products/{product_id}/photo")
+def product_photo(product_id: int, db: DB):
+    photo = shop.product(db, product_id).photo
+    if photo is None:
+        raise HTTPException(404, "Тауар фотосы табылмады")
+    return Response(
+        photo.data, media_type=PHOTO_MEDIA_TYPE,
+        headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/account/{mode}")
@@ -203,26 +217,70 @@ def admin_orders_page(request: Request, db: DB, page_number: Annotated[int, Quer
     return response
 
 
+def admin_catalog(request, db, user, page_number=1, **context):
+    filters = s.CatalogQuery(page=page_number, size=20)
+    return page(
+        request, "admin.html", user, results=shop.catalog(db, filters),
+        categories=shop.categories(db), **context,
+    )
+
+
 @router.get("/admin")
 def admin_page(request: Request, db: DB, edit_product: int | None = None, edit_category: int | None = None,
-               page_number: int = 1):
+               page_number: int = 1, saved: bool = False):
     user = get_user(request, db)
     if not user:
         return redirect("/account/admin")
     require_admin(user)
-    filters = s.CatalogQuery(page=page_number, size=20)
-    result = shop.catalog(db, filters)
-    return page(request, "admin.html", user, results=result, categories=shop.categories(db),
-                edit_product=shop.product(db, edit_product) if edit_product else None,
-                edit_category=shop.get_category(db, edit_category) if edit_category else None)
+    return admin_catalog(
+        request, db, user, page_number,
+        edit_product=shop.product(db, edit_product) if edit_product else None,
+        edit_category=shop.get_category(db, edit_category) if edit_category else None,
+        saved=saved,
+    )
+
+
+@router.post("/admin/products/{row_id}/save")
+def admin_save_product(request: Request, row_id: int, data: FormFields, db: DB):
+    user = require_admin(authenticated(get_user(request, db)))
+    upload = data.pop("photo", None)
+    remove_photo = data.pop("remove_photo", None) == "1"
+    expected_stock = data.pop("expected_stock", None)
+
+    try:
+        product_data = s.ProductCreate.model_validate(data)
+        if upload and not isinstance(upload, UploadFile):
+            raise HTTPException(422, "Тауар фотосын файл ретінде таңдаңыз")
+        photo = None
+        if isinstance(upload, UploadFile) and upload.filename:
+            if remove_photo:
+                raise HTTPException(422, "Фотоны ауыстыру немесе алып тастау үшін бір әрекетті таңдаңыз")
+            photo = normalize_photo(upload.file)
+        saved = shop.save_product(
+            db, product_data, row_id or None, photo=photo, remove_photo=remove_photo,
+            expected_stock=expected_stock,
+        )
+    except (HTTPException, ValidationError) as error:
+        edit_product = shop.product(db, row_id) if row_id else None
+        values = {name: value for name, value in data.items() if isinstance(value, str)}
+        if isinstance(error, HTTPException):
+            status_code, message = error.status_code, error.detail
+            if status_code == 409 and edit_product is not None:
+                values["stock"] = edit_product.stock
+        else:
+            status_code, message = 422, " · ".join(map(format_validation, error.errors()))
+        return admin_catalog(
+            request, db, user, edit_product=edit_product, product_values=values,
+            product_error=message, status_code=status_code,
+        )
+
+    return redirect(f"/admin?edit_product={saved.id}&saved=1#product-editor")
 
 
 @router.post("/admin/{kind}/{row_id}/{action}")
 def admin_action(request: Request, kind: str, row_id: int, action: str, data: FormFields, db: DB):
     require_admin(authenticated(get_user(request, db)))
-    if kind == "products" and action == "save":
-        shop.save_product(db, s.ProductCreate.model_validate(data), row_id or None)
-    elif kind == "categories" and action == "save":
+    if kind == "categories" and action == "save":
         shop.save_category(db, s.CategoryCreate.model_validate(data), row_id or None)
     elif kind == "products" and action == "remove":
         shop.delete_product(db, row_id)
